@@ -273,41 +273,14 @@ export const mackOauth = async function mackOauth(method: string, url: string, a
 	return { signature, params };
 };
 
-export const tidalKeys = async function tidalKeys() {
-	try {
-		const rest = await fetch(`https://embed.tidal.com/tracks/${[406956243, 1550546][Math.floor(Math.random() * 2)]}`, {
-			method: "GET",
-			headers: {
-				...commonHeaders,
-			},
-		});
-		const rest_get = await rest.text();
-		const rest2 = await fetch("https://embed.tidal.com" + rest_get.split('type="module"')[0].split('script src="')[1].split('"')[0], {
-			headers: {
-				...commonHeaders,
-			},
-		});
-		const rest2_get = await rest2.text();
-		return rest2_get.split('"X-Tidal-Token","')[1].split('"')[0];
-	} catch {
-		return undefined;
-	}
-};
-
-export const tidalKeysToken = async function tidalKeysToken(refresh: boolean = false) {
-	try {
-		if (refresh) {
-			const fresh = await tidalKeys();
-			if (fresh) keytidal = fresh;
-		} else if (!keytidal) {
-			keytidal = await tidalKeys();
-		}
-
+export const tidalKeysToken = async function tidalKeysToken(_refresh: boolean = false) {
+	// Default token only: mint with the built-in client id. (Embed-bundle
+	// scraping removed - TIDAL no longer ships X-Tidal-Token in the bundle.)
+	const mint = async (clientId: string): Promise<string | null> => {
 		const rt = new URLSearchParams();
-		rt.append("client_id", keytidalopen);
+		rt.append("client_id", clientId);
 		rt.append("client_secret", decodeURIComponent("dQjy0MinCEvxi1O4UmxvxWnDjt4cgHBPw8ll6nYBk98%3D"));
 		rt.append("grant_type", "client_credentials");
-
 		const rest = await fetch(`https://auth.tidal.com/v1/oauth2/token`, {
 			method: "POST",
 			body: rt.toString(),
@@ -317,23 +290,24 @@ export const tidalKeysToken = async function tidalKeysToken(refresh: boolean = f
 			},
 			signal: AbortSignal.timeout(15000),
 		});
-
-		if ((rest.status === 400 || rest.status === 401) && !refresh) {
-			try {
-				await rest.body?.cancel();
-			} catch {}
-			return await tidalKeysToken(true);
-		}
-
 		if (!rest.ok) {
 			try {
 				await rest.body?.cancel();
 			} catch {}
-			return undefined;
+			return null;
 		}
+		const res: any = await rest.json().catch(() => null);
+		return res?.access_token || null;
+	};
 
-		const res: any = await rest.json();
-		return res.access_token;
+	try {
+		const first = await mint(keytidalopen);
+		if (first) return first;
+		if (keytidal && keytidal !== keytidalopen) {
+			const second = await mint(keytidal);
+			if (second) return second;
+		}
+		return undefined;
 	} catch {
 		return undefined;
 	}

@@ -1,5 +1,5 @@
 import { type Context } from "hono";
-import { normalizeCookies, youtubeVisitorKey, googleAuthKey, giphyKey, flickrKey, soundcloudKey, spotifyKey, spotifyKeyToken, mackOauth, tidalKeys, tidalKeysToken, deezerKeys, imgurKey, crunchyKey, saweriaBuildKey, keytidal, keytidalopen, setKeyTidal, instagramSession, twitterKey, twitterObj, refreshRedditAuth, syncRedditCookies, qqSession, tiktokSessions, devianKey, magnificKey, solveMagnificPow, fetchMagnificChallenge, qcq_6uj, shazamSession, bat_2uw, hwo_6qi, getStartpageAuth, invalidateStartpageAuth, DATADOME_UA, fetchWithDatadome } from "./authRequest.js";
+import { normalizeCookies, youtubeVisitorKey, googleAuthKey, giphyKey, flickrKey, soundcloudKey, spotifyKey, spotifyKeyToken, mackOauth, tidalKeysToken, deezerKeys, imgurKey, crunchyKey, saweriaBuildKey, keytidal, keytidalopen, setKeyTidal, instagramSession, twitterKey, twitterObj, refreshRedditAuth, syncRedditCookies, qqSession, tiktokSessions, devianKey, magnificKey, solveMagnificPow, fetchMagnificChallenge, qcq_6uj, shazamSession, bat_2uw, hwo_6qi, getStartpageAuth, invalidateStartpageAuth, DATADOME_UA, fetchWithDatadome } from "./authRequest.js";
 import { DISCORD_APPLICATION_INTEGRATION_TYPES, DISCORD_PERMISSIONS, PERMISSION_KEYS, DISCORD_CHANNEL_TYPES, DISCORD_STICKER_MAX_BYTES, DISCORD_STICKER_MAX_CONVERT_INPUT_BYTES, DISCORD_STICKER_MIME_TO_EXT, DISCORD_STICKER_CONVERT_MIME_TO_PNG, DISCORD_STICKER_CONVERT_EXT_TO_PNG, DISCORD_STICKER_EXT_TO_MIME, DISCORD_AUTOMOD_TRIGGER_TYPES, DISCORD_AUTOMOD_EVENT_TYPES, DISCORD_AUTOMOD_ACTION_TYPES, DISCORD_AUTOMOD_PRESET_TYPES, GOOGLE_TTS_REGION, resolveFlags, resolveApplicationFlags, listcodes } from "./types/index.js";
 
 import { browserRequest } from "./browserRequest.js";
@@ -3158,25 +3158,34 @@ export const QQLyrics = async function QQLyrics(que: string): Promise<any> {
 };
 export const Tidal = async function Tidal(que: string, refresh?: boolean, limits: number = 1): Promise<any> {
 	if (!que) return null;
-	if (refresh) {
-		const fresh = await tidalKeys();
-		if (fresh) setKeyTidal(fresh);
+
+	if (!keybearer || refresh) {
+		keybearer = await tidalKeysToken(refresh);
 	}
 
 	try {
-		const pull = await fetch(`https://api.tidal.com/v1/search/tracks?countryCode=US&locale=en_US&limit=${limits}&offset=0&query=${encodeURIComponent(que)}`, {
+		const pull = await fetch(`https://tidal.com/v2/client-search/?includeContributors=true&includeDidYouMean=true&includeUserPlaylists=true&limit=${limits}&query=${encodeURIComponent(que)}&supportsUserData=true&countryCode=US&locale=en_US&deviceType=BROWSER`, {
 			headers: {
 				...commonHeaders,
-				"X-Tidal-Token": keytidal || "",
+				Accept: "application/json",
+				Authorization: "Bearer " + keybearer,
+				"x-tidal-token": keytidalopen,
 			},
 			signal: AbortSignal.timeout(15000),
 		});
+
+		if (pull.status === 429) {
+			try {
+				await pull.body?.cancel();
+			} catch {}
+			return { error: "Rate-limited" };
+		}
 
 		if ((pull.status === 400 || pull.status === 401) && !refresh) {
 			try {
 				await pull.body?.cancel();
 			} catch {}
-			return await Tidal(que, true);
+			return await Tidal(que, true, limits);
 		}
 
 		if (!pull.ok) {
@@ -3187,7 +3196,7 @@ export const Tidal = async function Tidal(que: string, refresh?: boolean, limits
 		}
 
 		const res: any = await pull.json();
-		return { data: res?.items || null };
+		return { data: res?.tracks?.items || null };
 	} catch {
 		return null;
 	}
