@@ -6,15 +6,37 @@ from typing import Dict, Any
 
 
 def _default_chromium_flags():
-	"""Launch flags that keep Chromium from spinning on headless Linux VPS boxes.
+	"""Chromium flags for fast headless scraping on any platform.
 
-	Ubuntu servers typically run as root (needs --no-sandbox), have a tiny
-	/dev/shm (renderer crash loops without --disable-dev-shm-usage) and no GPU
-	(GPU process spin without --disable-gpu). No-ops on other platforms.
+	Speed/background flags apply everywhere; the Linux-only extras below
+	keep Chromium from spinning on headless VPS boxes (tiny /dev/shm,
+	root sandbox, no GPU).
 	"""
-	flags = []
+	flags = [
+		"--disable-gpu",
+		"--disable-software-rasterizer",
+		"--disable-extensions",
+		"--disable-background-networking",
+		"--disable-sync",
+		"--disable-default-apps",
+		"--disable-translate",
+		"--metrics-recording-only",
+		"--mute-audio",
+		"--no-first-run",
+		"--no-default-browser-check",
+		"--disable-hang-monitor",
+		"--disable-breakpad",
+		"--disable-domain-reliability",
+		"--window-size=1280,800",
+		"--force-device-scale-factor=1",
+		"--disable-renderer-backgrounding",
+		"--disable-background-timer-throttling",
+		"--disable-backgrounding-occluded-windows",
+		"--disable-ipc-flooding-protection",
+		"--disable-features=MediaRouter,Autofill,OptimizationHints,CalculateNativeWinOcclusion,IntensiveWakeUpThrottling",
+	]
 	if sys.platform.startswith("linux"):
-		flags += ["--disable-dev-shm-usage", "--disable-gpu", "--disable-software-rasterizer"]
+		flags.append("--disable-dev-shm-usage")
 		try:
 			if os.geteuid() == 0:
 				flags.append("--no-sandbox")

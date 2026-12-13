@@ -947,7 +947,7 @@ export const Flickr = async function Flickr(que: string, refresh_auth?: boolean,
 			};
 		}
 
-		if (per.status === 401) {
+		if (per.status === 401 && !refresh_auth) {
 			return await Flickr(que, true);
 		}
 
@@ -1645,7 +1645,7 @@ export const SCMusic = async function SCMusic(que: string, refresh_auth?: boolea
 			}),
 		]);
 
-		if (per.status === 401) {
+		if (per.status === 401 && !refresh_auth) {
 			return await SCMusic(que, true, limit_number);
 		}
 		const pes = per.status === 200 ? await per.json() : null;
@@ -3164,7 +3164,7 @@ export const Tidal = async function Tidal(que: string, refresh?: boolean, limits
 	}
 
 	try {
-		const pull = await fetch(`https://tidal.com/v2/client-search/?includeContributors=true&includeDidYouMean=true&includeUserPlaylists=true&limit=${limits}&query=${encodeURIComponent(que)}&supportsUserData=true&countryCode=US&locale=en_US&deviceType=BROWSER`, {
+		const pull = await fetch(`https://api.tidal.com/v1/search/tracks?countryCode=US&locale=en_US&limit=${limits}&offset=0&query=${encodeURIComponent(que)}`, {
 			headers: {
 				...commonHeaders,
 				Accept: "application/json",
@@ -3196,7 +3196,7 @@ export const Tidal = async function Tidal(que: string, refresh?: boolean, limits
 		}
 
 		const res: any = await pull.json();
-		return { data: res?.tracks?.items || null };
+		return { data: res?.items || null };
 	} catch {
 		return null;
 	}
@@ -4786,7 +4786,7 @@ export const infoSoundcloud = async function infoSoundcloud(que: string, refresh
 			}),
 		]);
 
-		if (res.status === 401) {
+		if (res.status === 401 && !refresh_auth) {
 			return await infoSoundcloud(que, true);
 		}
 		const pull = res.status === 200 ? await res.json() : null;
@@ -4821,7 +4821,7 @@ export const infoSoundcloudStreams = async function infoSoundcloudStreams(url: s
 		const res = await fetch(`https://api-v2.soundcloud.com/resolve?client_id=${keysc}&url=${encodeURIComponent(url)}`, {
 			headers: commonHeaders,
 		});
-		if (res.status === 401) return await infoSoundcloudStreams(url, true);
+		if (res.status === 401 && !refresh_auth) return await infoSoundcloudStreams(url, true);
 
 		const data: any = res.status === 200 ? await res.json() : null;
 		if (!data) return [];
@@ -7377,7 +7377,7 @@ export const infoTwitterUser = async function infoTwitterUser(que: string, refre
 			};
 		}
 
-		if (pul.status === 401 || pul.status === 400) return await infoTwitterUser(que, true);
+		if ((pul.status === 401 || pul.status === 400) && !refresh_auth) return await infoTwitterUser(que, true);
 
 		const responseText = await pul.text();
 		let res;
@@ -7480,7 +7480,7 @@ export const infoTwitterTweet = async function infoTwitterTweet(que: string, ref
 			}),
 		]);
 
-		if (pul.status === 401 || pul.status === 400) return await infoTwitterTweet(que, true);
+		if ((pul.status === 401 || pul.status === 400) && !refresh_auth) return await infoTwitterTweet(que, true);
 
 		const tryParseJson = async (p: any) => {
 			if (p.status !== 200) return null;
@@ -8838,7 +8838,7 @@ export const instagramUser = async function instagramUser(que: string) {
 				if (!a) {
 					const req2 = await fetch(`https://www.instagram.com/api/graphql`, {
 						method: "POST",
-						body: `lsd=${keyInstagram?.lsd || ""}&fb_api_caller_class=RelayModern&fb_api_req_friendly_name=PolarisLoggedOutDesktopWWWProfileRootContentQuery&server_timestamps=true&variables=${encodeURIComponent(JSON.stringify({ username: que }))}&doc_id=28213089111615909`,
+						body: `__dyn=&__csr=&__hsdp=&__hblp=&__sjsp=&lsd=${keyInstagram?.lsd || ""}&fb_api_caller_class=RelayModern&fb_api_req_friendly_name=PolarisLoggedOutDesktopWWWProfileRootContentQuery&server_timestamps=true&variables=${encodeURIComponent(JSON.stringify({ username: que }))}&doc_id=28213089111615909`,
 						headers: {
 							...commonHeaders,
 							...instagramHeaders,
@@ -8857,7 +8857,6 @@ export const instagramUser = async function instagramUser(que: string) {
 				}
 
 				if (a) break;
-				if (keyInstagram) keyInstagram = await instagramSession();
 			}
 		}
 
@@ -8923,10 +8922,12 @@ const instagramFindMediaNode = function instagramFindMediaNode(node: any): any {
 
 export const InstagramVideo = async function InstagramVideo(que: string) {
 	if (!que) return null;
+	let shareResolvedUrl = que;
+	if (/instagram\.com\/share\//.test(que)) shareResolvedUrl = await resolveShareUrl(que);
 
 	let shortcode: string | null = null;
 	try {
-		const u = new URL(que);
+		const u = new URL(shareResolvedUrl);
 		if (!/(^|\.)instagram\.com$/.test(u.hostname) && u.hostname !== "instagr.am") return null;
 		const parts = u.pathname.split("/").filter(Boolean);
 		if (u.hostname === "instagr.am" && parts.length === 1) {
@@ -8961,7 +8962,7 @@ export const InstagramVideo = async function InstagramVideo(que: string) {
 				try {
 					const req = await fetch(`https://www.instagram.com/api/graphql`, {
 						method: "POST",
-						body: `lsd=${keyInstagram?.lsd || ""}&fb_api_caller_class=RelayModern&fb_api_req_friendly_name=PolarisLoggedOutDesktopWWWPostRootContentQuery&server_timestamps=true&variables=${encodeURIComponent(JSON.stringify({ media_id: mediaId }))}&doc_id=27130156389949648`,
+						body: `__dyn=&__csr=&__hsdp=&__hblp=&__sjsp=&lsd=${keyInstagram?.lsd || ""}&fb_api_caller_class=RelayModern&fb_api_req_friendly_name=PolarisLoggedOutDesktopWWWPostRootContentQuery&server_timestamps=true&variables=${encodeURIComponent(JSON.stringify({ media_id: mediaId }))}&doc_id=27130156389949648`,
 						headers: {
 							...commonHeaders,
 							...instagramHeaders,
@@ -9054,7 +9055,6 @@ export const InstagramVideo = async function InstagramVideo(que: string) {
 			if (loginWall && attempt === 1) {
 				return { error: "Please sign in" };
 			}
-			if (keyInstagram) keyInstagram = await instagramSession();
 		}
 		return null;
 	} catch (e) {
@@ -9069,7 +9069,7 @@ const resolveShareUrl = async function resolveShareUrl(url: string): Promise<str
 	if (!url) return url;
 	try {
 		const res: any = await fetch(url, {
-			headers: { ...commonHeaders, Referer: "https://www.google.com/" },
+			headers: { ...commonHeaders, Referer: "https://www.google.com/", ...(/instagram\.com\/share\//.test(url) ? { "User-Agent": userAgent_mobile } : {}) },
 			redirect: "follow",
 			signal: AbortSignal.timeout(15000),
 		});
@@ -9237,7 +9237,7 @@ const instagramFetchMedia = async function instagramFetchMedia(shortcode: string
 			try {
 				const req = await fetch(`https://www.instagram.com/api/graphql`, {
 					method: "POST",
-					body: `lsd=${keyInstagram?.lsd || ""}&fb_api_caller_class=RelayModern&fb_api_req_friendly_name=PolarisLoggedOutDesktopWWWPostRootContentQuery&server_timestamps=true&variables=${encodeURIComponent(JSON.stringify({ media_id: mediaId }))}&doc_id=27130156389949648`,
+					body: `__dyn=&__csr=&__hsdp=&__hblp=&__sjsp=&lsd=${keyInstagram?.lsd || ""}&fb_api_caller_class=RelayModern&fb_api_req_friendly_name=PolarisLoggedOutDesktopWWWPostRootContentQuery&server_timestamps=true&variables=${encodeURIComponent(JSON.stringify({ media_id: mediaId }))}&doc_id=27130156389949648`,
 					headers: {
 						...commonHeaders,
 						...instagramHeaders,
@@ -9315,7 +9315,6 @@ const instagramFetchMedia = async function instagramFetchMedia(shortcode: string
 
 		if (media) return media;
 		if (loginWall && attempt === 1) return { error: "Please sign in" };
-		if (keyInstagram) keyInstagram = await instagramSession();
 	}
 	return null;
 };
@@ -9622,7 +9621,7 @@ const facebookFetchMedia = async function facebookFetchMedia(nodeId: string): Pr
 		}
 		if (!keyInstagram?.lsd) continue;
 		const body =
-			`lsd=${keyInstagram?.lsd || ""}&fb_api_caller_class=RelayModern&fb_api_req_friendly_name=PolarisLoggedOutDesktopWWWPostRootContentQuery&server_timestamps=true&variables=` +
+			`__dyn=&__csr=&__hsdp=&__hblp=&__sjsp=&lsd=${keyInstagram?.lsd || ""}&fb_api_caller_class=RelayModern&fb_api_req_friendly_name=PolarisLoggedOutDesktopWWWPostRootContentQuery&server_timestamps=true&variables=` +
 			encodeURIComponent(
 				JSON.stringify({
 					feedLocation: "COMET_MEDIA_VIEWER",
@@ -9662,7 +9661,6 @@ const facebookFetchMedia = async function facebookFetchMedia(nodeId: string): Pr
 				}
 			}
 		} catch {}
-		keyInstagram = await instagramSession();
 	}
 	return null;
 };
@@ -14016,7 +14014,7 @@ export const ImgurPost = async (query: string, refresh_auth: boolean = false): P
 
 	try {
 		const req = await fetch(`https://api.imgur.com/post/v1/posts/t/${encodeURIComponent(query)}?client_id=${keyimgur}&include=cover&page=1&sort=-time`, { headers: commonHeaders, signal: AbortSignal.timeout(90000) });
-		if (req.status === 401 || req.status === 400) return await ImgurPost(query, true);
+		if ((req.status === 401 || req.status === 400) && !refresh_auth) return await ImgurPost(query, true);
 		const res: any = await req.json();
 		return { data: res?.posts || null };
 	} catch {
@@ -14626,7 +14624,7 @@ export const CrunchySearch = async function CrunchySearch(que: string, refresh_a
 			};
 		}
 
-		if (per.status === 400 || per.status === 401) {
+		if ((per.status === 400 || per.status === 401) && !refresh_auth) {
 			return await CrunchySearch(que, true);
 		}
 
@@ -15125,13 +15123,12 @@ export const googleImgSearchV2 = async (query: string, refresh_auth: boolean = f
 
 		const response = JSON.parse(raw);
 
-		if (response?.error?.code === 400 || response?.error?.code === 401 || res.status === 400 || res.status === 401) {
+		if (!refresh_auth && (response?.error?.code === 400 || response?.error?.code === 401 || res.status === 400 || res.status === 401)) {
 			return await googleImgSearchV2(query, true);
 		}
 
-		if (!response?.cursor?.estimatedResultCount) {
-			googleImgSpAuth = await googleAuthKey();
-			return await googleImgSearchV2(query);
+		if (!refresh_auth && !response?.cursor?.estimatedResultCount) {
+			return await googleImgSearchV2(query, true);
 		}
 
 		return {
@@ -15188,13 +15185,12 @@ export const googleSearch = async (query: string, refresh_auth: boolean = false)
 
 		const response = JSON.parse(raw);
 
-		if (response?.error?.code === 400 || response?.error?.code === 401 || res.status === 400 || res.status === 401) {
+		if (!refresh_auth && (response?.error?.code === 400 || response?.error?.code === 401 || res.status === 400 || res.status === 401)) {
 			return await googleSearch(query, true);
 		}
 
-		if (!response?.cursor?.estimatedResultCount) {
-			googleImgSpAuth = await googleAuthKey();
-			return await googleSearch(query);
+		if (!refresh_auth && !response?.cursor?.estimatedResultCount) {
+			return await googleSearch(query, true);
 		}
 
 		return {
@@ -15962,8 +15958,7 @@ const googleWebSearchFor = async (query: string, url: string, parse: (html: stri
 		// the parser could not pair; the bridge renders it, so treat it as a miss.
 		const weak = (out: any): boolean => imageSearch && Array.isArray(out?.data) && out.data.length < 2;
 
-		// 1. Fresh jar (no NID): the bridge is the only way to earn trust cookies,
-		// and its first response already carries the full results page.
+		// 1. Cold jar (no NID): bridge first - the only way to earn trust cookies.
 		if (!googleTrustIsFresh()) {
 			const solved = await googleWebSolveCold(url, imageSearch);
 			if (solved?.html) {
@@ -15972,21 +15967,25 @@ const googleWebSearchFor = async (query: string, url: string, parse: (html: stri
 			}
 		}
 
-		// 2. Trusted jar: plain httpcloak fetch; every response refreshes the jar
-		// (last-write-wins) so a rotated cookie is picked up automatically.
+		// 2. Warm jar: httpcloak primary (jar synced in, response cookies merged back).
 		const cloak = await googleWebCloakFetch(url);
 		if (cloak?.status === 200) {
 			const out = await finish(cloak.html, cloak.finalUrl);
 			if (out && !weak(out)) return out;
-			// 200 but SearchGuard instead of results: refresh trust against the
-			// same URL the caller asked for (a fixed URL pattern is an easy bot
-			// signal), then retry the fetch with the refreshed jar.
-			await refreshGoogleTrust(url);
-			const retry = await googleWebCloakFetch(url);
-			if (retry?.status === 200) {
-				const out2 = await finish(retry.html, retry.finalUrl);
-				if (out2) return out2;
-			}
+		}
+
+		// 3. SearchGuard/challenge: bridge solve (harvests cookies), use its results if usable.
+		const solved = googleTrustIsFresh() ? await googleWebSolve(url, imageSearch) : await googleWebSolveCold(url, imageSearch);
+		if (solved?.html) {
+			const out = await finish(solved.html, solved.url ?? "");
+			if (out && !weak(out)) return out;
+		}
+
+		// 4. httpcloak retry with bridge-harvested jar.
+		const retry = await googleWebCloakFetch(url);
+		if (retry?.status === 200) {
+			const out2 = await finish(retry.html, retry.finalUrl);
+			if (out2) return out2;
 		}
 
 		return { error: "Google asking to verify you're not a bot" };
